@@ -29,6 +29,6 @@ void loop(){
   Serial.printf("$%s*%02X\r\n",payload.c_str(),static_cast<unsigned int>(checksum));
 
 
-  delay(500);
+  delay(10);
  
 }
