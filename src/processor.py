@@ -1,14 +1,14 @@
-from multiprocessing import Process
+from queue import Empty
 from collections import deque
 import math
 
-class Processor(Process):
+class Processor:
     IDLE = "IDLE"
     CALIBRATING = "CALIBRATING"
     MEASURING = "MEASURING"
     
     def __init__(self, input_queue, output_queue):
-        super().__init__()
+       
         self.input_queue = input_queue
         self.output_queue = output_queue
         self.state = self.IDLE
@@ -70,15 +70,19 @@ class Processor(Process):
         ]
         return centers, counts
 
-    def run(self):
-        while True:
-            timestamp_ms, raw_adc_value, status_flag = self.input_queue.get()
-            
-            if self.state != self.MEASURING:
-                continue
-            
-            angle = raw_adc_value - self.zero_offset
-            self.timestamp.append(timestamp_ms)
-            self.angles.append(angle)
-            result = (timestamp_ms, raw_adc_value, angle, status_flag)
-            self.output_queue.put(result)
+    def process_next_reading(self):
+        try:
+            timestamp_ms, raw_adc_value, status_flag = self.input_queue.get_nowait()
+        except Empty:
+            return None
+
+        if self.state != self.MEASURING:
+            return None
+
+        angle = raw_adc_value - self.zero_offset
+        self.timestamp.append(timestamp_ms)
+        self.angles.append(angle)
+
+        result = (timestamp_ms, raw_adc_value, angle, status_flag)
+        self.output_queue.put(result)
+        return result
