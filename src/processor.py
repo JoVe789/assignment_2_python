@@ -2,7 +2,7 @@ from queue import Empty
 from collections import deque
 import math
 
-class Processor:
+class DataProcessor:
     IDLE = "IDLE"
     CALIBRATING = "CALIBRATING"
     MEASURING = "MEASURING"

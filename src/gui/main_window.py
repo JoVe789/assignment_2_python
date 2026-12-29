@@ -3,7 +3,7 @@ from PyQt6.QtWidgets import (QMainWindow, QWidget,
                                 QLabel, QPushButton, QGridLayout, QFileDialog)
 from gui.pendulum_view import PendulumWidget
 from multiprocessing import Queue
-from processor import Processor
+from processor import DataProcessor
 import pyqtgraph as pg
 from PyQt6.QtCore import QTimer
 from sensor_worker import SensorWorker
@@ -14,7 +14,7 @@ class MainWindow(QMainWindow):
         super().__init__()
 
         self.data_queue = Queue()
-        self.processor = Processor(self.data_queue)
+        self.processor = DataProcessor(self.data_queue)
         self.sensor_worker = SensorWorker("COM9", self.data_queue)
         self.logger = None
         self.sensor_worker.start()
