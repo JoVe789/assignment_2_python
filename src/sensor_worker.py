@@ -28,10 +28,11 @@ def parse_packet(line):
     return timestamp_ms, raw_adc_value, status_flag
 
 class SensorWorker(Process):
-    def __init__(self, port, output_queue):
+    def __init__(self, port, output_queue, logger=None):
         super().__init__()
         self.port = port
         self.output_queue = output_queue
+        self.logger = logger
 
     def run(self):
         with serial.Serial(self.port, 115200, timeout=1) as esp:
@@ -50,4 +51,7 @@ class SensorWorker(Process):
                     print(f"Ignoring invalid packet: {error}")
                     continue
 
+                timestamp_ms, raw_adc_value, status_flag = reading
+
                 self.output_queue.put(reading)
+
