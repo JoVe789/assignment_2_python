@@ -40,7 +40,9 @@ class SensorWorker(Process):
 
                 if not raw_line:
                     continue
+                
                 line = raw_line.decode("ascii").strip()
+            
 
                 try:
                     reading = parse_packet(line)
