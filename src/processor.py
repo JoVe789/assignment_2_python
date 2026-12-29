@@ -7,32 +7,48 @@ class Processor:
     CALIBRATING = "CALIBRATING"
     MEASURING = "MEASURING"
     
-    def __init__(self, input_queue, output_queue):
+    def __init__(self, input_queue):
        
         self.input_queue = input_queue
-        self.output_queue = output_queue
         self.state = self.IDLE
         self.zero_offset = 0
+        self.pending_zero_offset = None
+        self.latest_raw_adc = None
         self.buffer_size = 1000
         self.timestamp = deque(maxlen=self.buffer_size)
         self.angles = deque(maxlen=self.buffer_size)
+        
 
     def start_calibration(self):
-        self.state = self.CALIBRATING
+        if self.state == self.IDLE:
+            self.pending_zero_offset = None
+            self.state = self.CALIBRATING
 
     def set_zero_offset(self, raw_adc_value):
-        if self.state == self.CALIBRATING:
-            self.zero_offset = raw_adc_value
+        if self.state == self.CALIBRATING and raw_adc_value is not None:
+            self.pending_zero_offset = raw_adc_value
 
     def save_calibration(self):
+        if (
+            self.state == self.CALIBRATING
+            and self.pending_zero_offset is not None
+        ):
+            self.zero_offset = self.pending_zero_offset
+            self.pending_zero_offset = None
+            self.state = self.IDLE
+
+    def stop_calibration(self):
         if self.state == self.CALIBRATING:
+            self.pending_zero_offset = None
             self.state = self.IDLE
 
     def start_measurement(self):
-        self.state = self.MEASURING
+        if self.state == self.IDLE:
+            self.state = self.MEASURING
 
     def stop_measurement(self):
-        self.state = self.IDLE
+        if self.state == self.MEASURING:
+            self.state = self.IDLE
 
     def get_statistics(self):
         if not self.angles:
@@ -70,19 +86,27 @@ class Processor:
         ]
         return centers, counts
 
-    def process_next_reading(self):
-        try:
-            timestamp_ms, raw_adc_value, status_flag = self.input_queue.get_nowait()
-        except Empty:
-            return None
+    def process_pending_readings(self):
+        results = []
 
-        if self.state != self.MEASURING:
-            return None
+        while True:
+            try:
+                timestamp_ms, raw_adc_value, status_flag = self.input_queue.get_nowait()
+            except Empty:
+                break
 
-        angle = raw_adc_value - self.zero_offset
-        self.timestamp.append(timestamp_ms)
-        self.angles.append(angle)
+            self.latest_raw_adc = raw_adc_value
 
-        result = (timestamp_ms, raw_adc_value, angle, status_flag)
-        self.output_queue.put(result)
-        return result
+            if self.state != self.MEASURING:
+                continue
+
+            calibrated_raw = (raw_adc_value - self.zero_offset) % 4096
+            angle = calibrated_raw * 360.0 / 4096.0
+            self.timestamp.append(timestamp_ms)
+            self.angles.append(angle)
+
+            results.append((timestamp_ms, raw_adc_value, angle, status_flag))
+
+        return results
+
+   
